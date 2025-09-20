@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop - ArtistGrade</title>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+
+  <!-- Global Styles -->
+  <link rel="stylesheet" href="../public/css/style.css">
+
+  <style>
+    /* === KEEPING ORIGINAL SHOP PAGE CSS === */
+    body { font-family: 'Poppins', sans-serif; background:#f9f9f9; }
+    .product-card { border:none; border-radius:10px; overflow:hidden; background:#fff; box-shadow:0 5px 15px rgba(0,0,0,0.05); transition:0.3s; }
+    .product-card:hover { transform:translateY(-5px); box-shadow:0 8px 20px rgba(0,0,0,0.1); }
+    .product-card img { width:100%; height:200px; object-fit:cover; }
+    .product-info p { margin:0; color:#666; font-size:0.9rem; }
+    .product-info h6 { margin:5px 0; font-weight:600; font-size:1rem; }
+    .product-info .price { font-weight:600; color:#ff6f61; margin-right:5px; }
+    .product-info .old-price { text-decoration:line-through; color:#999; font-size:0.85rem; }
+    .stock-info { font-size:0.8rem; color:#888; margin-top:5px; }
+
+    /* Cart Drawer */
+    #cartDrawer { position:fixed; top:0; right:-320px; width:300px; height:100%; background:#fff; box-shadow:-2px 0 10px rgba(0,0,0,0.2); padding:15px; transition:right 0.3s ease; overflow-y:auto; z-index:1050; }
+    #cartDrawer.open { right:0; }
+    .cart-badge { background:#ff6f61; color:white; font-size:12px; border-radius:50%; padding:3px 8px; position:relative; top:-8px; left:-5px; }
+  </style>
+</head>
+<body class="shop-page">
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg main-nav bg-white shadow-sm sticky-top">
+  <div class="container">
+    <a class="navbar-brand" href="#">ArtistGrade</a>
+    <button class="navbar-toggler text-white" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"><i class="fa fa-bars text-dark"></i></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item"><a class="nav-link active" href="/">Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="shop">Shop</a></li>
+        <li class="nav-item"><a class="nav-link" href="#">Features</a></li>
+        <li class="nav-item"><a class="nav-link" href="contactus">Contact</a></li>
+        <li class="nav-item"><a class="nav-link" href="/dashboard">Admin</a></li>
+        <li class="nav-item">
+          <a class="nav-link position-relative" href="javascript:void(0)" onclick="toggleCart()">Cart <span class="cart-badge" id="cartCount">0</span></a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<!-- Shop Section -->
+<div class="container py-5">
+  <h2 class="section-title text-center mb-4 fw-bold">✨ Our Latest Products</h2>
+  <div class="row g-4" id="productContainer">
+    <!-- Dynamic products will appear here -->
+  </div>
+</div>
+
+<!-- Cart Drawer -->
+<div id="cartDrawer">
+  <h4>Your Cart</h4>
+  <ul id="cartItems" class="list-group mb-3"></ul>
+  <h5>Total: ₹<span id="cartTotal">0</span></h5>
+  <button class="btn btn-success w-100 mb-2">Checkout</button>
+  <button class="btn btn-secondary w-100" onclick="toggleCart()">Close</button>
+</div>
+
+<script>
+const API = '/api/products';
+let cart = JSON.parse(localStorage.getItem('cart')) || [];
+let productsData = [];
+
+async function fetchProducts(){
+  try{
+    const res = await fetch(API);
+    if(!res.ok) throw new Error('Failed to fetch products');
+    productsData = await res.json();
+    const container = document.getElementById("productContainer");
+    container.innerHTML='';
+    productsData.forEach(p=>{
+      const card = document.createElement('div');
+      card.className='col-md-3 col-sm-6';
+      card.innerHTML = `
+        <div class="product-card">
+          <img src="${p.image}" alt="${escapeHtml(p.name)}">
+          <div class="product-info">
+            <p>${escapeHtml(p.category)}</p>
+            <h6>${escapeHtml(p.name)}</h6>
+            <div>
+              <span class="price">₹${p.price}</span>
+            </div>
+            <button class="btn btn-primary mt-2" onclick="addToCart('${p._id}')">Add to Cart</button>
+          </div>
+        </div>`;
+      container.appendChild(card);
+    });
+    updateCartUI();
+  }catch(err){ console.error(err); }
+}
+
+function addToCart(id){
+  const product = productsData.find(p=>p._id===id);
+  if(!product) return;
+  const existing = cart.find(i=>i._id===id);
+  if(existing) existing.qty+=1;
+  else cart.push({...product, qty:1});
+  saveCart();
+  updateCartUI();
+}
+
+function decreaseQty(id){
+  const item = cart.find(i=>i._id===id);
+  if(!item) return;
+  item.qty-=1;
+  if(item.qty<=0) cart = cart.filter(i=>i._id!==id);
+  saveCart();
+  updateCartUI();
+}
+
+function removeFromCart(id){
+  cart = cart.filter(i=>i._id!==id);
+  saveCart();
+  updateCartUI();
+}
+
+function saveCart(){ localStorage.setItem('cart', JSON.stringify(cart)); }
+
+function updateCartUI(){
+  document.getElementById('cartCount').innerText = cart.reduce((sum,i)=>sum+i.qty,0);
+  const cartItemsEl = document.getElementById('cartItems');
+  const cartTotalEl = document.getElementById('cartTotal');
+  cartItemsEl.innerHTML='';
+  let total=0;
+  cart.forEach(item=>{
+    total+=item.price*item.qty;
+    cartItemsEl.innerHTML+=`
+      <li class="list-group-item d-flex align-items-center">
+        <img src="${item.image}" class="me-2 rounded" style="width:50px;height:50px;object-fit:cover;">
+        <div class="flex-grow-1">
+          <strong>${escapeHtml(item.name)}</strong>
+          <div class="text-muted" style="font-size:0.85rem;">₹${item.price} each</div>
+          <div class="d-flex align-items-center mt-1">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="decreaseQty('${item._id}')">−</button>
+            <span>${item.qty}</span>
+            <button class="btn btn-sm btn-outline-secondary ms-1" onclick="addToCart('${item._id}')">+</button>
+          </div>
+        </div>
+        <div class="ms-2 text-end">
+          ₹${item.price*item.qty}
+          <button class="btn btn-sm btn-danger ms-1" onclick="removeFromCart('${item._id}')">×</button>
+        </div>
+      </li>`;
+  });
+  cartTotalEl.innerText=total;
+}
+
+function toggleCart(){ document.getElementById('cartDrawer').classList.toggle('open'); }
+
+function escapeHtml(str){
+  if(!str) return '';
+  return String(str).replace(/[&<>"'`=\/]/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;'}[s]));
+}
+
+fetchProducts();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
